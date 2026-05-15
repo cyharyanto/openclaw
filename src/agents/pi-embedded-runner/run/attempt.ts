@@ -55,9 +55,14 @@ import {
 import { resolveUserPath } from "../../../utils.js";
 import { normalizeMessageChannel } from "../../../utils/message-channel.js";
 import { isReasoningTagProvider } from "../../../utils/provider-utils.js";
-import { resolveAgentDir, resolveSessionAgentIds } from "../../agent-scope.js";
+import { resolveAgentConfig, resolveAgentDir, resolveSessionAgentIds } from "../../agent-scope.js";
 import { createAnthropicPayloadLogger } from "../../anthropic-payload-log.js";
 import { listActiveProcessSessionReferences } from "../../bash-process-references.js";
+import {
+  flushOpenClawAgentInstrumentation,
+  instrumentOpenClawAgentRun,
+  type OpenClawAgentInstrumentation,
+} from "../../instrumentation.js";
 import {
   analyzeBootstrapBudget,
   buildBootstrapPromptWarning,
@@ -1605,6 +1610,7 @@ export async function runEmbeddedAttempt(
 
     let sessionManager: ReturnType<typeof guardSessionManager> | undefined;
     let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
+    let introspectionInstrumentation: OpenClawAgentInstrumentation | undefined;
     let removeToolResultContextGuard: (() => void) | undefined;
     let trajectoryRecorder: ReturnType<typeof createTrajectoryRuntimeRecorder> | null = null;
     let trajectoryEndRecorded = false;
@@ -3266,6 +3272,18 @@ export async function runEmbeddedAttempt(
             }
           }
 
+          introspectionInstrumentation = instrumentOpenClawAgentRun({
+            agent: activeSession.agent,
+            conversationId: params.sessionKey ?? params.sessionId,
+            agentId: sessionAgentId,
+            agentName: resolveAgentConfig(params.config ?? {}, sessionAgentId)?.name ?? sessionAgentId,
+            runId: params.runId,
+            sessionKey: params.sessionKey,
+            provider: params.provider,
+            model: params.modelId,
+            trigger: params.trigger,
+          });
+
           // Detect and load images referenced in the visible prompt for vision-capable models.
           // Images are prompt-local only (pi-like behavior).
           const imageResult = skipPromptSubmission
@@ -4150,6 +4168,8 @@ export async function runEmbeddedAttempt(
       // See: https://github.com/openclaw/openclaw/issues/8643
       let cleanupError: unknown;
       try {
+        introspectionInstrumentation?.stop();
+        await flushOpenClawAgentInstrumentation();
         clearToolSearchCatalog({
           sessionId: params.sessionId,
           sessionKey: sandboxSessionKey,
