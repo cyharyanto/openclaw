@@ -158,6 +158,7 @@ import {
   collectRegisteredToolNames,
   toSessionToolAllowlist,
 } from "./tool-name-allowlist.js";
+import { instrumentIntrospectionPiRun } from "../introspection-instrumentation.js";
 import { splitSdkTools } from "./tool-split.js";
 import { readTranscriptFileState } from "./transcript-file-state.js";
 import type { EmbeddedPiCompactResult } from "./types.js";
@@ -1081,6 +1082,13 @@ async function compactEmbeddedPiSessionDirectOnce(
             runtimePlan,
           });
 
+          const introspectionInstrumentation = instrumentIntrospectionPiRun({
+            agent: session.agent,
+            agentId: sessionAgentId,
+            agentName: sessionAgentId,
+            conversationId: params.sessionKey?.trim() || params.sessionId,
+          });
+
           const prior = await sanitizeSessionHistory({
             messages: session.messages,
             modelApi: model.api,
@@ -1174,6 +1182,7 @@ async function compactEmbeddedPiSessionDirectOnce(
             log.info(
               `[compaction] skipping — no real conversation messages (sessionKey=${params.sessionKey ?? params.sessionId})`,
             );
+            introspectionInstrumentation?.stop();
             return {
               ok: true,
               compacted: false,
@@ -1210,6 +1219,7 @@ async function compactEmbeddedPiSessionDirectOnce(
               },
             },
           );
+          introspectionInstrumentation?.stop();
           let effectiveFirstKeptEntryId = result.firstKeptEntryId;
           let postCompactionLeafId =
             typeof sessionManager.getLeafId === "function"

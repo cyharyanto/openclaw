@@ -2426,7 +2426,7 @@ export async function runEmbeddedAttempt(
         agent: activeSession.agent,
         agentId: sessionAgentId,
         agentName: sessionAgentId,
-        conversationId: params.sessionId,
+        conversationId: params.sessionKey?.trim() || params.sessionId,
       });
 
       try {
