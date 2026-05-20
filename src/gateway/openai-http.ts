@@ -26,6 +26,7 @@ import {
   type InputImageSource,
 } from "../media/input-files.js";
 import { defaultRuntime } from "../runtime.js";
+import { wrapExternalContent } from "../security/external-content.js";
 import {
   normalizeLowercaseStringOrEmpty,
   normalizeOptionalString,
@@ -636,6 +637,15 @@ function buildAgentPrompt(
 
     const name = normalizeOptionalString(msg.name) ?? "";
     const toolCallId = normalizeOptionalString(msg.tool_call_id) ?? "";
+    const wrappedToolContent =
+      normalizedRole === "tool"
+        ? wrapExternalContent(messageContent, {
+            source: "api",
+            sender: toolCallId || name || "tool",
+            subject: "OpenAI-compatible tool output",
+            includeWarning: false,
+          })
+        : messageContent;
     const sender =
       normalizedRole === "assistant"
         ? "Assistant"
@@ -649,7 +659,7 @@ function buildAgentPrompt(
 
     conversationEntries.push({
       role: normalizedRole,
-      entry: { sender, body: messageContent },
+      entry: { sender, body: wrappedToolContent },
     });
   }
 

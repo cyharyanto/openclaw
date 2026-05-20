@@ -2,6 +2,7 @@ import {
   buildAgentMessageFromConversationEntries,
   type ConversationEntry,
 } from "./agent-prompt.js";
+import { wrapExternalContent } from "../security/external-content.js";
 import type { ContentPart, ItemParam } from "./open-responses.schema.js";
 
 function extractTextContent(content: string | ContentPart[]): string {
@@ -55,7 +56,15 @@ export function buildAgentPrompt(input: string | ItemParam[]): {
     } else if (item.type === "function_call_output") {
       conversationEntries.push({
         role: "tool",
-        entry: { sender: `Tool:${item.call_id}`, body: item.output },
+        entry: {
+          sender: `Tool:${item.call_id}`,
+          body: wrapExternalContent(item.output, {
+            source: "api",
+            sender: item.call_id,
+            subject: "OpenAI-compatible function output",
+            includeWarning: false,
+          }),
+        },
       });
     }
     // Skip reasoning and item_reference for prompt building (Phase 1)
