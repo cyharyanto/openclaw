@@ -42,6 +42,7 @@ import {
   getHeader,
   resolveAgentIdForRequest,
   resolveGatewayRequestContext,
+  resolveGatewayRequestAgentSessionMismatch,
   resolveOpenAiCompatModelOverride,
   resolveOpenAiCompatibleHttpOperatorScopes,
   resolveOpenAiCompatibleHttpSenderIsOwner,
@@ -628,6 +629,16 @@ export async function handleOpenResponsesHttpRequest(
     defaultMessageChannel: "webchat",
     useMessageChannelHeader: true,
   });
+  const sessionMismatch = resolveGatewayRequestAgentSessionMismatch({
+    req,
+    agentId: resolved.agentId,
+  });
+  if (sessionMismatch) {
+    sendJson(res, 400, {
+      error: { message: sessionMismatch, type: "invalid_request_error" },
+    });
+    return true;
+  }
   const responseSessionScope = createResponseSessionScope({
     req,
     auth: opts.auth,

@@ -4,7 +4,11 @@ import { resolveDefaultAgentId } from "../agents/agent-scope.js";
 import { modelKey, parseModelRef, resolveDefaultModelForAgent } from "../agents/model-selection.js";
 import { createModelVisibilityPolicy } from "../agents/model-visibility-policy.js";
 import { getRuntimeConfig } from "../config/io.js";
-import { buildAgentMainSessionKey, normalizeAgentId } from "../routing/session-key.js";
+import {
+  buildAgentMainSessionKey,
+  normalizeAgentId,
+  resolveAgentIdFromSessionKey,
+} from "../routing/session-key.js";
 import {
   normalizeLowercaseStringOrEmpty,
   normalizeOptionalString,
@@ -160,4 +164,20 @@ export function resolveGatewayRequestContext(params: {
     : params.defaultMessageChannel;
 
   return { agentId, sessionKey, messageChannel };
+}
+
+export function resolveGatewayRequestAgentSessionMismatch(params: {
+  req: IncomingMessage;
+  agentId: string;
+}): string | undefined {
+  const explicit = getHeader(params.req, "x-openclaw-session-key")?.trim();
+  if (!explicit) {
+    return undefined;
+  }
+  const requestedAgentId = normalizeAgentId(params.agentId);
+  const sessionAgentId = resolveAgentIdFromSessionKey(explicit);
+  if (sessionAgentId === requestedAgentId) {
+    return undefined;
+  }
+  return `agent id "${requestedAgentId}" does not match session agent "${sessionAgentId}"`;
 }

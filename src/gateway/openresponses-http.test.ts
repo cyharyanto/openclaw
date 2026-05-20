@@ -313,6 +313,26 @@ describe("OpenResponses HTTP API (e2e)", () => {
       );
       await ensureResponseConsumed(resModel);
 
+      agentCommand.mockClear();
+      const resAgentSessionMismatch = await postResponses(
+        port,
+        { model: "openclaw", input: "hi" },
+        {
+          "x-openclaw-agent-id": "beta",
+          "x-openclaw-session-key": "agent:main:openresponses:custom",
+        },
+      );
+      expect(resAgentSessionMismatch.status).toBe(400);
+      const mismatchJson = (await resAgentSessionMismatch.json()) as {
+        error?: { type?: string; message?: string };
+      };
+      expect(mismatchJson.error?.type).toBe("invalid_request_error");
+      expect(mismatchJson.error?.message).toBe(
+        'agent id "beta" does not match session agent "main"',
+      );
+      expect(agentCommand).toHaveBeenCalledTimes(0);
+      await ensureResponseConsumed(resAgentSessionMismatch);
+
       mockAgentOnce([{ text: "hello" }]);
       const resDefaultAlias = await postResponses(port, { model: "openclaw/default", input: "hi" });
       expect(resDefaultAlias.status).toBe(200);

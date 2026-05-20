@@ -41,6 +41,7 @@ import { sendJson, setSseHeaders, watchClientDisconnect, writeDone } from "./htt
 import { handleGatewayPostJsonEndpoint } from "./http-endpoint-helpers.js";
 import {
   resolveGatewayRequestContext,
+  resolveGatewayRequestAgentSessionMismatch,
   resolveOpenAiCompatModelOverride,
   resolveOpenAiCompatibleHttpOperatorScopes,
   resolveOpenAiCompatibleHttpSenderIsOwner,
@@ -855,6 +856,13 @@ export async function handleOpenAiHttpRequest(
     defaultMessageChannel: "webchat",
     useMessageChannelHeader: true,
   });
+  const sessionMismatch = resolveGatewayRequestAgentSessionMismatch({ req, agentId });
+  if (sessionMismatch) {
+    sendJson(res, 400, {
+      error: { message: sessionMismatch, type: "invalid_request_error" },
+    });
+    return true;
+  }
   const { modelOverride, errorMessage: modelError } = await resolveOpenAiCompatModelOverride({
     req,
     agentId,
