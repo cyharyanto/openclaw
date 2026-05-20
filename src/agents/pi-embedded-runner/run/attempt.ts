@@ -151,6 +151,7 @@ import {
   resolveSessionWriteLockAcquireTimeoutMs,
 } from "../../session-write-lock.js";
 import { detectRuntimeShell } from "../../shell-utils.js";
+import { instrumentIntrospectionPiRun } from "../../introspection-instrumentation.js";
 import {
   applySkillEnvOverrides,
   applySkillEnvOverridesFromSnapshot,
@@ -1607,6 +1608,7 @@ export async function runEmbeddedAttempt(
     let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
     let removeToolResultContextGuard: (() => void) | undefined;
     let trajectoryRecorder: ReturnType<typeof createTrajectoryRuntimeRecorder> | null = null;
+    let introspectionInstrumentation: ReturnType<typeof instrumentIntrospectionPiRun> | null = null;
     let trajectoryEndRecorded = false;
     let buildAbortSettlePromise: () => Promise<void> | null = () => null;
     try {
@@ -2420,6 +2422,12 @@ export async function runEmbeddedAttempt(
           },
         },
       );
+      introspectionInstrumentation = instrumentIntrospectionPiRun({
+        agent: activeSession.agent,
+        agentId: sessionAgentId,
+        agentName: sessionAgentId,
+        conversationId: params.sessionId,
+      });
 
       try {
         if (isRawModelRun) {
@@ -3902,6 +3910,7 @@ export async function runEmbeddedAttempt(
             `CRITICAL: unsubscribe failed, possible resource leak: runId=${params.runId} ${String(err)}`,
           );
         }
+        introspectionInstrumentation?.stop();
         if (params.replyOperation) {
           params.replyOperation.detachBackend(queueHandle);
         }
