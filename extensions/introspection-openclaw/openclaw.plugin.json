@@ -1,0 +1,19 @@
+{
+  "id": "introspection-openclaw",
+  "activation": { "onStartup": true },
+  "entry": "./index.ts",
+  "hooks": { "allowConversationAccess": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "token": { "type": "string" },
+      "baseUrl": { "type": "string" },
+      "serviceName": { "type": "string" },
+      "captureMessageContent": { "type": "boolean" },
+      "captureToolInput": { "type": "boolean" },
+      "captureToolOutput": { "type": "boolean" },
+      "maxCaptureLength": { "type": "number" }
+    }
+  }
+}
