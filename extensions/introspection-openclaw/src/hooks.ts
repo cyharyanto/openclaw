@@ -67,7 +67,17 @@ function ensureSession(event: AnyEvent, ctx: AnyEvent) {
   const sessionKey = sessionKeyFrom(ctx, event);
   if (!sessionKey) return undefined;
   const existing = spanStore.get(sessionKey);
-  if (existing) return { sessionKey, session: existing };
+  if (existing) {
+    existing.ended = false;
+    const agentName = agentNameFrom(ctx);
+    existing.agentSpan.setAttributes(
+      invokeAgentAttributes(
+        { agentId: agentName, agentName, conversationId: sessionKey },
+        sessionKey,
+      ),
+    );
+    return { sessionKey, session: existing };
+  }
 
   const agentName = agentNameFrom(ctx);
   const meta: AgentMeta = {
@@ -257,6 +267,7 @@ export function handleLlmOutput(
   if (!sessionKey) return;
   const session = spanStore.get(sessionKey);
   if (!session) return;
+  session.ended = true;
 
   // Track latest model/provider so agent_end can finalise the parent span.
   session.model = (event.model as string) ?? session.model;
@@ -464,9 +475,17 @@ export function handleAgentEnd(event: AnyEvent, ctx: AnyEvent): void {
   setTimeout(() => {
     // Safety net: close any tool / LLM spans that didn't get terminated cleanly.
     for (let i = session.toolStack.length - 1; i >= 0; i--) {
+      session.toolStack[i]!.span.setStatus({
+        code: failed ? SpanStatusCode.ERROR : SpanStatusCode.OK,
+        ...(failed && { message: errorMsg }),
+      });
       session.toolStack[i]!.span.end();
     }
     for (const llm of [...session.llmSpans.values()].reverse()) {
+      llm.span.setStatus({
+        code: failed ? SpanStatusCode.ERROR : SpanStatusCode.OK,
+        ...(failed && { message: errorMsg }),
+      });
       llm.span.end();
     }
 
