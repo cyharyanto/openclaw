@@ -51,9 +51,20 @@ export function getTracer(): Tracer {
   );
 }
 
-export function shutdownOtel(): Promise<void> {
+export function forceFlushOtel(): Promise<void> {
   if (provider) {
-    return provider.shutdown();
+    return provider.forceFlush();
   }
   return Promise.resolve();
+}
+
+export async function shutdownOtel(): Promise<void> {
+  if (provider) {
+    const activeProvider = provider;
+    provider = null;
+    processor = null;
+    await activeProvider.shutdown();
+    return;
+  }
+  processor = null;
 }

@@ -1,5 +1,10 @@
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { initializeOtel, shutdownOtel } from "./src/otel.js";
+import {
+  forceFlushOtel,
+  initializeOtel,
+  resolveIntrospectionTraceEndpoint,
+  shutdownOtel,
+} from "./src/otel.js";
 import {
   handleAgentEnd,
   handleBeforeAgentStart,
@@ -72,8 +77,12 @@ export default definePluginEntry({
 
     api.registerService({
       id: "introspection-otel",
-      start: () => api.logger.info(`Introspection: exporting to ${baseUrl} (service: ${serviceName})`),
+      start: () =>
+        api.logger.info(
+          `Introspection: exporting to ${resolveIntrospectionTraceEndpoint(baseUrl)} (service: ${serviceName})`,
+        ),
       stop: async () => {
+        await forceFlushOtel();
         await shutdownOtel();
         api.logger.info("Introspection: OTEL shut down");
       },
