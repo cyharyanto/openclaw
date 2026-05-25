@@ -52,6 +52,7 @@ export function invokeAgentAttributes(
 // ─── chat request ──────────────────────────────────────────────────────────
 
 export interface ChatRequestInput {
+  meta: AgentMeta;
   agentName: string;
   provider: string;
   model: string;
@@ -65,6 +66,8 @@ export interface ChatRequestInput {
 export function chatRequestAttributes(input: ChatRequestInput): Attributes {
   const attrs: Attributes = {
     [GenAi.OPERATION_NAME]: "chat",
+    [GenAi.CONVERSATION_ID]: input.meta.conversationId,
+    [GenAi.AGENT_ID]: input.meta.agentId,
     [GenAi.AGENT_NAME]: input.agentName,
     [GenAi.PROVIDER_NAME]: input.provider,
     [GenAi.REQUEST_MODEL]: input.model,
@@ -130,6 +133,7 @@ export function chatResponseAttributes(input: ChatResponseInput): Attributes {
  * but on a single span.
  */
 export interface ToolResponseChatInput extends ChatResponseInput {
+  meta: AgentMeta;
   agentName: string;
   provider: string;
   requestModel: string;
@@ -141,6 +145,8 @@ export function toolResponseChatAttributes(
 ): Attributes {
   const attrs: Attributes = {
     [GenAi.OPERATION_NAME]: "chat",
+    [GenAi.CONVERSATION_ID]: input.meta.conversationId,
+    [GenAi.AGENT_ID]: input.meta.agentId,
     [GenAi.AGENT_NAME]: input.agentName,
     [GenAi.PROVIDER_NAME]: input.provider,
     [GenAi.REQUEST_MODEL]: input.requestModel,
@@ -163,6 +169,7 @@ export function toolResponseChatAttributes(
 // ─── execute_tool ──────────────────────────────────────────────────────────
 
 export interface ExecuteToolInput {
+  meta: AgentMeta;
   toolName: string;
   sequence: number;
   /** Raw tool params; serialized + truncated to `maxCaptureLength` if `captureToolInput` is on. */
@@ -174,6 +181,9 @@ export interface ExecuteToolInput {
 export function executeToolAttributes(input: ExecuteToolInput): Attributes {
   const attrs: Attributes = {
     [GenAi.OPERATION_NAME]: "execute_tool",
+    [GenAi.CONVERSATION_ID]: input.meta.conversationId,
+    [GenAi.AGENT_ID]: input.meta.agentId,
+    [GenAi.AGENT_NAME]: input.meta.agentName,
     [GenAi.TOOL_NAME]: input.toolName,
     [GenAi.TOOL_TYPE]: "function",
     "openclaw.tool.sequence": input.sequence,

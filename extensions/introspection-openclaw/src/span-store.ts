@@ -1,4 +1,5 @@
 import type { Span, Context } from "@opentelemetry/api";
+import type { AgentMeta } from "./attributes.js";
 
 export interface LlmSpanEntry {
   span: Span;
@@ -24,6 +25,7 @@ export interface ToolCallRecord {
 }
 
 export interface SessionContext {
+  meta: AgentMeta;
   agentSpan: Span;
   agentCtx: Context;
   toolStack: ToolSpanEntry[];

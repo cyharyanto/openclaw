@@ -53,7 +53,7 @@ type AnyEvent = Record<string, unknown>;
 // ─── small helpers ─────────────────────────────────────────────────────────
 
 function sessionKeyFrom(ctx: AnyEvent): string | undefined {
-  const id = ctx.runId ?? ctx.sessionId ?? ctx.sessionKey;
+  const id = ctx.sessionKey ?? ctx.sessionId ?? ctx.runId;
   return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
@@ -82,6 +82,7 @@ function ensureAgentSpan(ctx: AnyEvent): import("./span-store.js").SessionContex
     context.active(),
   );
   const session = {
+    meta,
     agentSpan,
     agentCtx: trace.setSpan(context.active(), agentSpan),
     toolStack: [],
@@ -206,6 +207,7 @@ export function handleLlmInput(
     : undefined;
 
   const attrs = chatRequestAttributes({
+    meta: session.meta,
     agentName,
     provider,
     model,
@@ -299,7 +301,8 @@ export function handleLlmOutput(
         {
           kind: SpanKind.INTERNAL,
           attributes: toolResponseChatAttributes({
-            agentName: agentNameFrom(ctx),
+            meta: session.meta,
+            agentName: session.meta.agentName,
             provider: llmEntry.provider,
             requestModel: llmEntry.model,
             responseModel,
@@ -362,6 +365,7 @@ export function handleBeforeToolCall(
     {
       kind: SpanKind.INTERNAL,
       attributes: executeToolAttributes({
+        meta: session.meta,
         toolName,
         sequence: session.toolSequence,
         params: event.params,
