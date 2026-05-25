@@ -3,6 +3,7 @@ const optionalBundledClusters = [
   "diagnostics-otel",
   "diffs",
   "googlechat",
+  "introspection-openclaw",
   "memory-lancedb",
   "msteams",
   "nostr",
