@@ -1,9 +1,6 @@
 import type { Tracer } from "@opentelemetry/api";
-import {
-  BasicTracerProvider,
-  BatchSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
+import { IntrospectionSpanProcessor } from "@introspection-sdk/introspection-node";
+import { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 
@@ -14,20 +11,28 @@ export interface OtelConfig {
 }
 
 let provider: BasicTracerProvider | null = null;
+let processor: IntrospectionSpanProcessor | null = null;
+
+export function resolveIntrospectionTraceEndpoint(baseUrl: string): string {
+  return baseUrl.endsWith("/v1/traces")
+    ? baseUrl
+    : `${baseUrl.replace(/\/$/, "")}/v1/traces`;
+}
 
 export function initializeOtel(config: OtelConfig): BasicTracerProvider {
-  const traceExporter = new OTLPTraceExporter({
-    url: `${config.baseUrl}/v1/traces`,
-    headers: { Authorization: `Bearer ${config.token}` },
-  });
-
   const resource = resourceFromAttributes({
     [ATTR_SERVICE_NAME]: config.serviceName,
   });
 
+  processor = new IntrospectionSpanProcessor({
+    token: config.token,
+    serviceName: config.serviceName,
+    advanced: { baseUrl: config.baseUrl },
+  });
+
   provider = new BasicTracerProvider({
     resource,
-    spanProcessors: [new BatchSpanProcessor(traceExporter)],
+    spanProcessors: [processor],
   });
 
   // Do NOT call provider.register() — keep local to avoid conflicts
