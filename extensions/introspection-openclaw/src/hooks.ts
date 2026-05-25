@@ -30,7 +30,7 @@ import {
   type AgentMeta,
   type UsageDelta,
 } from "./attributes.js";
-import { getTracer } from "./otel.js";
+import { forceFlushOtel, getTracer } from "./otel.js";
 import { spanStore, type ToolCallRecord } from "./span-store.js";
 import {
   convertInputMessages,
@@ -489,6 +489,7 @@ export function handleAgentEnd(event: AnyEvent, ctx: AnyEvent): void {
 
     session.agentSpan.end();
     spanStore.delete(sessionKey);
+    void forceFlushOtel().catch(() => undefined);
   }, 0);
 }
 

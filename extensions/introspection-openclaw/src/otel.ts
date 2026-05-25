@@ -48,7 +48,16 @@ export function getTracer(): Tracer {
 
 export function shutdownOtel(): Promise<void> {
   if (provider) {
-    return provider.shutdown();
+    const current = provider;
+    provider = null;
+    return current.shutdown();
+  }
+  return Promise.resolve();
+}
+
+export function forceFlushOtel(): Promise<void> {
+  if (provider) {
+    return provider.forceFlush();
   }
   return Promise.resolve();
 }

@@ -43,12 +43,23 @@ export default definePluginEntry({
       maxCaptureLength: typeof cfg.maxCaptureLength === "number" ? cfg.maxCaptureLength : 2048,
     };
 
-    api.on("before_agent_start", (event, ctx) => { if (isRecord(event) && isRecord(ctx)) handleBeforeAgentStart(event, ctx); });
-    api.on("llm_input", (event, ctx) => { if (isRecord(event) && isRecord(ctx)) handleLlmInput(event, ctx, capture); });
-    api.on("llm_output", (event, ctx) => { if (isRecord(event) && isRecord(ctx)) handleLlmOutput(event, ctx, capture); });
-    api.on("before_tool_call", (event, ctx) => { if (isRecord(event) && isRecord(ctx)) handleBeforeToolCall(event, ctx, capture); });
-    api.on("tool_result_persist", (event, ctx) => { if (isRecord(event) && isRecord(ctx)) handleToolResultPersist(event, ctx, capture); });
-    api.on("agent_end", (event, ctx) => { if (isRecord(event) && isRecord(ctx)) handleAgentEnd(event, ctx); });
+    const safeHook = (
+      name: string,
+      handler: (event: Record<string, unknown>, ctx: Record<string, unknown>) => void,
+    ) => (event: unknown, ctx: unknown) => {
+      try {
+        if (isRecord(event) && isRecord(ctx)) handler(event, ctx);
+      } catch (err) {
+        api.logger.warn(`Introspection hook ${name} failed: ${err}`);
+      }
+    };
+
+    api.on("before_agent_start", safeHook("before_agent_start", handleBeforeAgentStart));
+    api.on("llm_input", safeHook("llm_input", (event, ctx) => handleLlmInput(event, ctx, capture)));
+    api.on("llm_output", safeHook("llm_output", (event, ctx) => handleLlmOutput(event, ctx, capture)));
+    api.on("before_tool_call", safeHook("before_tool_call", (event, ctx) => handleBeforeToolCall(event, ctx, capture)));
+    api.on("tool_result_persist", safeHook("tool_result_persist", (event, ctx) => handleToolResultPersist(event, ctx, capture)));
+    api.on("agent_end", safeHook("agent_end", handleAgentEnd));
 
     api.registerService({
       id: "introspection-openclaw-otel",
